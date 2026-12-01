@@ -110,9 +110,11 @@ const Film = (() => {
         },error:e=>{err=e;}});encoder.configure(config);
       }
       for(let i=0;i<steps.length;i++){
-        signal.throwIfAborted();const key=steps[i].join('/');let packet=cache.get(key);
+        signal.throwIfAborted();
+        const step=steps[i], key=Array.isArray(step)?step.join('/'):step;
+        let packet=cache.get(key);
         if(!packet){
-          draw(c,steps[i]);
+          draw(c,step);
           if(encoder){
             const ts=i*delta*1000, frame=new VideoFrame(c,{timestamp:ts,duration:delta*1000});
             try{encoder.encode(frame,{keyFrame:true});}finally{frame.close();}

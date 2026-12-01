@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id), {styles,palettes,prepare,render,canvas}=PrintEngine;
   const paths={
     loop:'M4 11a7 7 0 0 1 12-5l2 2 M18 3v5h-5 M20 13a7 7 0 0 1-12 5l-2-2 M6 21v-5h5',
-    control:'M4 7h6m4 0h6M4 17h10m4 0h2 M10 4v6m6 4v6',mute:'M4 9h4l5-4v14l-5-4H4z M17 9l5 6m0-6-5 6',
+    mute:'M4 9h4l5-4v14l-5-4H4z M17 9l5 6m0-6-5 6',
     sound:'M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
     image:'M3 4h18v16H3z M4 17l5-5 4 4 3-3 4 4 M8 8h.01',
     export:'M12 3v12m-4-4 4 4 4-4 M4 16v4h16v-4',expand:'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
@@ -14,46 +14,40 @@
   const icon=n=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(['play','pause'].includes(n)?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[n]+'"/></svg>';
   document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
   const pad=n=>String(n).padStart(2,'0');
-  const builtin=window.BOTANICA_IMAGES||['assets/lily-side.png','assets/lily-open.png'];
-  const assets=[{name:'侧姿百合'},{name:'盛放百合'}];
+  const examplePhoto=window.BOTANICA_PHOTO||'assets/lily-side.png';
+  let photo;
   const defaults={title:'Prosaic Intelligence',fontSize:78,invert:true,cell:20,contrast:108,grain:3.5,slit:43,rings:false,ink:palettes[0][1],paper:palettes[0][2]};
   const opt={...defaults};
-  const steps=[1,2,3,4,5,6,7,8,9,10,11,12,13,13,14,15,16,17,8,14,15,16,17,7,8].map((id,i)=>[id,i<13?0:1]);
-  const position=i=>i<25?i:49-i;
-  const st={mode:'sequence',i:0,style:1,slot:0,tempo:220,sound:false,playing:false,ready:false};
-  const chosen=()=>st.mode==='sequence'?steps[position(st.i)]:[st.style,st.slot];
+  const forward=styles.map((_,i)=>i+1);
+  const steps=[...forward,...forward.slice().reverse()];
+  const st={i:0,tempo:220,sound:false,playing:false};
+  const duration=()=>(steps.length*st.tempo/1000).toFixed(2);
   const btn=(label,cls)=>{const b=document.createElement('button');b.className=cls;b.type='button';b.setAttribute('aria-label',label);return b;};
   const press=(el,v)=>el.setAttribute('aria-pressed',String(v));
   const loadImage=url=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('无法读取图片，请使用 PNG、JPEG 或 WebP。'));im.src=url;});
   let timerToast;
   function toast(s){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(timerToast);timerToast=setTimeout(()=>$('toast').classList.remove('on'),2300);}
   function setRange(el){el.style.setProperty('--pct',(100*(+el.value-+el.min)/(+el.max-+el.min))+'%');}
-  function draw(target,pair,settings=opt){return render(target,assets[pair[1]].field,pair[0],settings);}
   let lastPreview='',revision=0,raf=0,clockStart=0,player=0,audioCtx;
   const invalidate=()=>{revision++;schedule();};
   function update(){
-    if(!st.ready)return;
-    const pair=chosen(),[id,slot]=pair,def=styles[id-1],key=revision+'-'+pair;
-    if(key!==lastPreview){draw($('art'),pair);lastPreview=key;}
-    $('art').setAttribute('aria-label',def[0]+'，'+assets[slot].name);$('capNo').textContent=pad(id);
-    $('capTitle').textContent=def[0];$('capEnglish').textContent=def[1].toUpperCase();$('capAsset').textContent='素材 '+(slot?'B':'A')+' · '+assets[slot].name;
-    $('algorithm').textContent=def[2]+' · '+def[3];
-    press($('sequenceMode'),st.mode==='sequence');press($('singleMode'),st.mode==='single');
+    if(!photo)return;
+    const id=steps[st.i],def=styles[id-1],key=revision+'-'+id;
+    if(key!==lastPreview){render($('art'),photo.field,id,opt);lastPreview=key;}
+    $('art').setAttribute('aria-label',def[0]+'，'+photo.name);$('capNo').textContent=pad(id);
+    $('capTitle').textContent=def[0];$('capEnglish').textContent=def[1].toUpperCase();$('capAsset').textContent=photo.name;
+    $('capAsset').title=photo.name;$('algorithm').textContent=def[2]+' · '+def[3];
     $('now').textContent=(st.i*st.tempo/1000).toFixed(2).padStart(5,'0');
-    $('total').textContent=(50*st.tempo/1000).toFixed(2);$('stepCount').textContent=pad(st.i+1)+' / 50';
-    $('play').innerHTML=icon(st.playing?'pause':'play');$('play').setAttribute('aria-label',st.playing?'暂停':'播放编舞');
-    Array.from($('assets').children).forEach((e,i)=>{e.classList.toggle('active',i===slot);press(e.querySelector('.asset-select'),i===slot);});
+    $('total').textContent=duration();$('stepCount').textContent=pad(st.i+1)+' / '+steps.length;
+    $('play').innerHTML=icon(st.playing?'pause':'play');$('play').setAttribute('aria-label',st.playing?'暂停':'播放正反循环');
     Array.from($('filters').children).forEach((e,i)=>{press(e,i+1===id);});
     Array.from($('timeline').children).forEach((e,i)=>{e.setAttribute('aria-current',String(i===st.i));e.tabIndex=i===st.i?0:-1;});
     Array.from($('palettes').children).forEach((e,i)=>press(e,opt.ink===palettes[i][1]&&opt.paper===palettes[i][2]));
-    $('assign').hidden=st.mode!=='single';
-    $('assign').textContent='写入第 '+pad(st.i+1)+' 步及其镜像';
     $('ringRow').hidden=id!==6;$('param-slit').hidden=id!==16&&id!==17;
   }
   function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;update();});}
   function stop(){st.playing=false;cancelAnimationFrame(player);}
-  function manual(id,slot){stop();st.mode='single';st.style=id;st.slot=slot;schedule();}
-  function seek(i){stop();st.mode='sequence';st.i=(i+50)%50;schedule();}
+  function seek(i){stop();st.i=(i+steps.length)%steps.length;schedule();}
   function tick(accent){
     if(!audioCtx||audioCtx.state!=='running')return;
     const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),t=audioCtx.currentTime;
@@ -61,45 +55,35 @@
     gain.gain.exponentialRampToValueAtTime(.0001,t+.10);osc.connect(gain).connect(audioCtx.destination);osc.start(t);osc.stop(t+.11);
   }
   function play(){
-    if(!st.ready)return;
+    if(!photo)return;
     if(st.playing){stop();schedule();return;}
-    st.mode='sequence';st.playing=true;clockStart=performance.now()-st.i*st.tempo;
+    st.playing=true;clockStart=performance.now()-st.i*st.tempo;
     if(st.sound){audioCtx?.resume();tick(st.i%5===0);}
-    function frame(t){if(!st.playing)return;const i=Math.floor(Math.max(0,t-clockStart)/st.tempo)%50;
+    function frame(t){if(!st.playing)return;const i=Math.floor(Math.max(0,t-clockStart)/st.tempo)%steps.length;
       if(i!==st.i){st.i=i;if(st.sound)tick(i%5===0);update();}player=requestAnimationFrame(frame);}
     schedule();player=requestAnimationFrame(frame);
   }
-  function timelineLabels(){
-    Array.from($('timeline').children).forEach((e,i)=>{const [id,slot]=steps[position(i)],label='第 '+(i+1)+' 步 · '+styles[id-1][0]+' · 素材 '+(slot?'B':'A');e.title=label;e.setAttribute('aria-label',label);});
+  let photoTicket=0;
+  async function setPhoto(url,name,isExample){
+    const ticket=++photoTicket;
+    try{
+      const image=await loadImage(url);
+      if(ticket!==photoTicket)return;
+      const next={name,field:prepare(image,isExample)};
+      photo=next;seek(0);revision++;update();
+      if(!isExample&&!matchMedia('(prefers-reduced-motion: reduce)').matches)play();
+      await previewChips(next);
+    }catch(err){
+      if(ticket===photoTicket)toast(err.message);
+    }
   }
-  const uploadTickets=[0,0];let uploadSlot=0;
-  function thumbnail(src){
-    const c=canvas(240,85),g=c.getContext('2d');g.drawImage(src.sheet,0,0,960,675,58,0,124,85);
-    g.globalCompositeOperation='source-in';g.fillStyle=defaults.ink;g.fillRect(0,0,240,85);g.globalCompositeOperation='destination-over';g.fillStyle=defaults.paper;g.fillRect(0,0,240,85);
-    return c.toDataURL();
-  }
-  function sourceCards(){
-    $('assets').replaceChildren();
-    assets.forEach((a,i)=>{
-      const card=document.createElement('div');card.className='asset';
-      const letter=i?'B':'A';
-      const view=btn('选用素材 '+letter+' · '+a.name,'asset-select');
-      view.title='选用素材 '+letter;const im=new Image();im.src=a.thumb;im.alt='';view.append(im);
-      view.onclick=()=>manual(chosen()[0],i);
-      const foot=document.createElement('div');foot.className='asset-footer';
-      const num=document.createElement('b');num.textContent=letter;const name=document.createElement('span');name.textContent=a.name;name.title=a.name;
-      const upload=btn('替换素材 '+letter,'upload');upload.innerHTML=icon('upload');upload.title='上传并替换素材 '+letter;
-      upload.onclick=()=>{uploadSlot=i;$('uploadFile').value='';$('uploadFile').click();};
-      foot.append(num,name,upload);card.append(view,foot);$('assets').append(card);
-    });
-  }
+  $('uploadPhoto').onclick=()=>$('uploadFile').click();
   $('uploadFile').onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
-    const slot=uploadSlot,ticket=++uploadTickets[slot],url=URL.createObjectURL(file);
-    try{const img=await loadImage(url),field=prepare(img,false);if(ticket!==uploadTickets[slot])return;
-      assets[slot]={name:file.name.replace(/\.[^.]+$/,'')||file.name,field,thumb:thumbnail(field)};
-      sourceCards();manual(chosen()[0],slot);invalidate();toast('已替换素材 '+(slot?'B':'A'));
-    }catch(err){toast(err.message);}finally{URL.revokeObjectURL(url);}
+    e.target.value='';
+    const url=URL.createObjectURL(file);
+    try{await setPhoto(url,file.name,false);}
+    finally{URL.revokeObjectURL(url);}
   };
   function createFilters(){
     styles.forEach((def,i)=>{
@@ -107,17 +91,17 @@
       const im=new Image();im.className='preview-chip';im.alt='';
       const text=document.createElement('span');text.className='chip-text';const n=document.createElement('span');n.className='chip-id';n.textContent=pad(i+1);
       const name=document.createElement('strong');name.textContent=def[0];text.append(n,name);b.append(im,text);
-      b.onclick=()=>manual(i+1,chosen()[1]);$('filters').append(b);
+      b.onclick=()=>seek(steps.indexOf(i+1));$('filters').append(b);
     });
     $('family').onchange=()=>{for(const b of $('filters').children)b.hidden=!!$('family').value&&b.dataset.family!==$('family').value;};
   }
-  async function previewChips(){
-    const c=canvas(320,225),chip=canvas(66,60),ctx=chip.getContext('2d');
-    for(let i=0;i<17;i++){
-      if(window.BOTANICA_CHIPS){$('filters').children[i].querySelector('img').src=window.BOTANICA_CHIPS[i];continue;}
-      const slot=i>=13?1:0;render(c,assets[slot].field,i+1,{...defaults,title:''});
-      ctx.drawImage(c,slot?96:91,26,122,110,0,0,66,60);$('filters').children[i].querySelector('img').src=chip.toDataURL('image/png');
-      await new Promise(r=>setTimeout(r,0));
+  async function previewChips(source){
+    const chip=canvas(128,90);
+    for(const [i,id] of forward.entries()){
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if(source!==photo)return;
+      render(chip,source.field,id,{...defaults,title:''});
+      $('filters').children[i].querySelector('img').src=chip.toDataURL();
     }
   }
   function controls(){
@@ -138,10 +122,17 @@
     $('tempo').oninput=e=>{st.tempo=+e.target.value;if(st.playing)clockStart=performance.now()-st.i*st.tempo;$('tempoOut').textContent=st.tempo+' ms';setRange(e.target);schedule();};
     setRange($('tempo'));setRange($('fontSize'));
   }
-  for(let i=0;i<50;i++){const b=btn('','step');b.onclick=()=>seek(i);$('timeline').append(b);}timelineLabels();
+  steps.forEach((id,i)=>{
+    const reverse=i>=forward.length;
+    const phase=reverse?'倒序':'正序';
+    const label='第 '+(i+1)+' 步 · '+phase+' · '+styles[id-1][0];
+    const button=btn(label,'step');
+    button.title=label;
+    button.dataset.phase=reverse?'reverse':'forward';
+    button.onclick=()=>seek(i);
+    $('timeline').append(button);
+  });
   $('prev').onclick=()=>seek(st.i-1);$('next').onclick=()=>seek(st.i+1);$('play').onclick=play;
-  $('sequenceMode').onclick=()=>{seek(st.i);};$('singleMode').onclick=()=>{manual(...chosen());};
-  $('assign').onclick=()=>{steps[position(st.i)]=chosen().slice();timelineLabels();seek(st.i);toast('已同步正放与倒放中的对应画面');};
   $('sound').onclick=async()=>{try{if(!st.sound){const AC=window.AudioContext||window.webkitAudioContext;audioCtx=audioCtx||new AC();await audioCtx.resume();}
     st.sound=!st.sound;press($('sound'),st.sound);$('sound').querySelector('[data-i]').innerHTML=icon(st.sound?'sound':'mute');$('sound').title=st.sound?'关闭合成节拍声':'开启合成节拍声';if(st.sound)tick(true);
     }catch{toast('当前浏览器无法播放节拍声');}};
@@ -165,11 +156,11 @@
     const old=$('format').value;$('format').replaceChildren();
     if(supported)$('format').append(option('mp4','MP4 · H.264'));
     $('format').append(option('webm','WebM · VP8'));if(old==='webm')$('format').value=old;
-    $('exportSpec').textContent='50 步 × '+st.tempo+' ms · '+(50*st.tempo/1000).toFixed(2)+' s · '+(st.sound?'合成节拍声':'静音');$('download').disabled=false;
+    $('exportSpec').textContent=steps.length+' 步 × '+st.tempo+' ms · '+duration()+' s · '+(st.sound?'合成节拍声':'静音');$('download').disabled=false;
   }
   function openExport(kind){
-    if(!st.ready)return;stop();schedule();exportKind=kind;const still=kind==='still';
-    $('dialogTitle').textContent=still?'导出当前画面':'导出编舞视频';$('exportSummary').textContent=still?styles[chosen()[0]-1][0]+' · '+assets[chosen()[1]].name:'导出时间线上的 25 步正放与 25 步倒放。';
+    if(!photo)return;stop();schedule();exportKind=kind;const still=kind==='still';
+    $('dialogTitle').textContent=still?'导出当前画面':'导出编舞视频';$('exportSummary').textContent=still?styles[steps[st.i]-1][0]+' · '+photo.name:photo.name+' · 17 种滤镜正序、倒序各播放一次。';
     $('resolution').replaceChildren(...resolutionOptions[kind].map(w=>option(w,w+' × '+w*45/64)));
     $('resolution').value=still?3840:1920;$('format').replaceChildren();$('formatRow').hidden=still;
     $('progress').hidden=true;$('exportStatus').textContent='';$('download').disabled=false;
@@ -181,23 +172,20 @@
   function save(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
   $('download').onclick=async()=>{
     if(controller)return;controller=new AbortController();const signal=controller.signal;
-    const still=exportKind==='still',w=+$('resolution').value,h=Math.round(w*45/64),format=$('format').value,settings={...opt};
+    const still=exportKind==='still',w=+$('resolution').value,h=Math.round(w*45/64),format=$('format').value,settings={...opt},source=photo.field;
     const lock=v=>{for(const id of ['download','resolution','format'])$(id).disabled=v;$('abort').hidden=!v;};lock(true);
     $('progress').hidden=still;$('progress').value=0;$('exportStatus').textContent='正在生成…';
     try{
       let blob,name;
-      if(still){const pair=chosen(),c=canvas(w,h);draw(c,pair,settings);blob=await new Promise((res,rej)=>c.toBlob(x=>x?res(x):rej(Error('PNG 编码失败。')),'image/png'));c.width=c.height=1;name='Botanica-'+pad(pair[0])+'-'+styles[pair[0]-1][0]+'-'+w+'.png';}
-      else{const seq=Array.from({length:50},(_,i)=>steps[position(i)].slice());
-        blob=await Film.encode({format,w,h,delta:st.tempo,steps:seq,draw:(c,p)=>draw(c,p,settings),sound:st.sound,signal,progress:(i,n)=>{$('progress').value=i/n*100;$('exportStatus').textContent='正在编码 '+i+' / '+n+' 步';}});
-        name='Botanica-'+(st.tempo*50/1000).toFixed(2)+'s-'+w+'.'+format;}
+      if(still){const id=steps[st.i],c=canvas(w,h);render(c,source,id,settings);blob=await new Promise((res,rej)=>c.toBlob(x=>x?res(x):rej(Error('PNG 编码失败。')),'image/png'));c.width=c.height=1;name='Botanica-'+pad(id)+'-'+styles[id-1][0]+'-'+w+'.png';}
+      else{
+        blob=await Film.encode({format,w,h,delta:st.tempo,steps,draw:(c,id)=>render(c,source,id,settings),sound:st.sound,signal,progress:(i,n)=>{$('progress').value=i/n*100;$('exportStatus').textContent='正在编码 '+i+' / '+n+' 步';}});
+        name='Botanica-'+duration()+'s-'+w+'.'+format;}
       signal.throwIfAborted();save(blob,name);$('exportDialog').close();toast('已生成 '+name);
     }catch(err){$('exportStatus').textContent=signal.aborted?'已取消导出。':'导出失败。'+err.message+(format==='mp4'?' 可切换 WebM 重试。':'');}
     finally{controller=null;lock(false);$('progress').hidden=true;}
   };
-  async function start(){try{
-    const fields=await Promise.all(builtin.map(async url=>prepare(await loadImage(url),true)));
-    fields.forEach((field,i)=>{assets[i].field=field;assets[i].thumb=thumbnail(field);});
-    sourceCards();controls();createFilters();st.ready=true;update();await previewChips();
-  }catch(err){$('capTitle').textContent='素材加载失败';toast(err.message);}}
-  start();
+  controls();
+  createFilters();
+  setPhoto(examplePhoto,'侧姿百合',true);
 })();
