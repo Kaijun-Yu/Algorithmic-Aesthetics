@@ -1,34 +1,128 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#121418"><title>Prosaic Intelligence · 算法版画工作台</title><link rel="stylesheet" href="studio.css"></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131d">
+  <title>Botanica Studio · 算法版画工作台</title>
+  <link rel="stylesheet" href="studio.css">
+</head>
 <body>
-<header class="topbar">
-  <div class="identity"><span class="logomark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><h1>Prosaic Intelligence</h1><small>ALGORITHMIC BOTANICA STUDIO</small></div></div>
-  <button type="button" class="tool photo-upload" id="uploadPhoto"><span data-i="upload"></span>上传照片</button><input type="file" id="uploadFile" accept="image/*" hidden>
-  <div class="exports"><button class="tool sound" id="sound" aria-pressed="false" title="开启合成节拍声"><span data-i="mute"></span><span>节拍声</span></button><span class="divider"></span><button class="tool" id="still"><span data-i="image"></span><span>导出画面</span></button><button class="primary" id="video"><span data-i="export"></span>导出视频</button></div>
-</header>
-<main class="workspace">
-  <section class="left" aria-label="预览与编舞">
-    <div class="stage" id="stage">
-      <div class="stagebar"><div class="stage-heading"><span class="lamp"></span><h2>画布预览</h2><span class="micro">LIVE CANVAS</span></div><div class="stage-tools"><span class="micro" id="previewSize">1280 × 900</span><button class="icon-btn" id="full" title="放大画布" aria-label="放大画布"><span data-i="expand"></span></button></div></div>
-      <div class="mat"><div class="paper" id="paper"><canvas id="art" width="1280" height="900" aria-label="当前版画"></canvas></div></div>
-      <div class="caption"><div><span id="capNo" class="cap-no">01</span><strong id="capTitle">像素张量矩阵</strong><span id="capEnglish" class="micro">PIXEL TENSOR</span></div><span id="capAsset" class="meta">侧姿百合</span></div>
+  <div class="studio">
+    <header class="topbar">
+      <div class="identity">
+        <span class="logomark" aria-hidden="true"><span data-i="brand"></span></span>
+        <div><h1>Botanica Studio</h1><p>算法版画工作台</p></div>
+      </div>
+      <div class="exports" aria-label="导出">
+        <button class="tool" id="still" title="导出画面" aria-label="导出画面"><span data-i="image"></span><span class="action-text">导出画面</span></button>
+        <button class="primary" id="video"><span data-i="export"></span>导出视频</button>
+      </div>
+    </header>
+    <main class="workspace">
+      <nav class="rail" aria-label="工作台导航">
+        <div class="rail-actions">
+          <a class="rail-button" href="#stage" title="定位画布" aria-label="定位画布"><span data-i="canvas"></span></a>
+          <button class="rail-button" type="button" data-panel="filters" aria-controls="filterPanel" aria-pressed="true" title="滤镜库" aria-label="滤镜库"><span data-i="layers"></span></button>
+          <button class="rail-button" type="button" data-panel="settings" aria-controls="settingsPanel" aria-pressed="false" title="画面设置" aria-label="画面设置"><span data-i="sliders"></span></button>
+          <a class="rail-button" href="#transport" title="定位时间线" aria-label="定位时间线"><span data-i="film"></span></a>
+        </div>
+        <button class="rail-button" id="sound" aria-pressed="false" title="开启合成节拍声" aria-label="合成节拍声"><span data-i="mute"></span></button>
+      </nav>
+
+      <section class="left" aria-label="预览与编舞">
+        <section class="stage" id="stage" tabindex="-1" aria-label="画布预览">
+          <div class="stagebar">
+            <div class="stage-heading">
+              <p class="stage-label"><span class="lamp"></span>画布预览</p>
+              <div class="composition"><h2 id="capTitle">像素张量矩阵</h2><span id="capNo" class="cap-no" title="滤镜编号">01</span></div>
+              <p id="capEnglish" class="meta" lang="en">PIXEL TENSOR</p>
+            </div>
+            <div class="stage-tools"><span class="dimensions" id="previewSize">1280 × 900</span><button class="icon-btn" id="full" title="放大画布" aria-label="放大画布"><span data-i="expand"></span></button></div>
+          </div>
+          <div class="mat">
+            <div class="paper" id="paper"><canvas id="art" width="1280" height="900" aria-label="当前版画"></canvas></div>
+          </div>
+        </section>
+
+        <section class="transport" id="transport" tabindex="-1" aria-label="正反播放时间线">
+          <div class="transport-top">
+            <div class="transport-heading"><span class="section-icon" data-i="film"></span><h2>时间线</h2></div>
+            <div class="playback">
+              <button class="icon-btn" id="prev" title="上一步（←）" aria-label="上一步"><span data-i="prev"></span></button>
+              <button id="play" class="play" title="播放或暂停（空格）" aria-label="播放"><span data-i="play"></span></button>
+              <button class="icon-btn" id="next" title="下一步（→）" aria-label="下一步"><span data-i="next"></span></button>
+            </div>
+            <div class="time"><strong id="now">00.00</strong><span> / <b id="total">7.48</b> s</span></div>
+            <label class="tempo"><span>每步</span><input type="range" id="tempo" min="80" max="600" step="10" value="220"><output for="tempo" id="tempoOut">220 ms</output></label>
+          </div>
+          <div class="timeline-label"><span>正放 <b>01 → 17</b></span><span>倒放 <b>17 → 01</b></span><span id="stepCount">01 / 34</span></div>
+          <div id="timeline" aria-label="选择画面"></div>
+        </section>
+      </section>
+
+      <aside class="inspector" aria-label="素材与参数">
+        <section class="source" aria-labelledby="sourceHeading">
+          <h2 id="sourceHeading">图像素材</h2>
+          <div class="source-file">
+            <img id="sourcePreview" alt="" width="56" height="42">
+            <span id="capAsset">侧姿百合</span>
+            <button type="button" class="tool photo-upload" id="uploadPhoto" title="上传照片" aria-label="上传照片"><span data-i="upload"></span>更换</button>
+            <input type="file" id="uploadFile" accept="image/*" hidden>
+          </div>
+        </section>
+        <div class="panel-tabs" aria-label="面板视图" role="group">
+          <button type="button" data-panel="filters" aria-controls="filterPanel" aria-pressed="true"><span data-i="layers"></span>滤镜库</button>
+          <button type="button" data-panel="settings" aria-controls="settingsPanel" aria-pressed="false"><span data-i="sliders"></span>画面设置</button>
+        </div>
+        <section id="filterPanel" class="panel" aria-label="滤镜库">
+          <div class="filters-head">
+            <h2>算法滤镜 <span class="count" id="filterCount"></span></h2>
+            <select id="family" aria-label="按流派筛选"><option value="">全部流派</option><option>复古印刷</option><option>机器视觉</option><option>递归几何</option><option>数字故障</option></select>
+          </div>
+          <div id="filters" class="filter-grid"></div>
+          <div class="filter-note">
+            <p id="algorithm" class="algorithm"></p>
+            <button id="effectSettings" class="text-action" type="button" hidden>调整滤镜参数 <span data-i="arrow"></span></button>
+          </div>
+        </section>
+        <section id="settingsPanel" class="panel" aria-label="画面设置" hidden>
+          <details open>
+            <summary>文字叠印</summary>
+            <div class="controls">
+              <input class="text-field" id="titleText" type="text" maxlength="160" aria-label="居中文字" value="Prosaic Intelligence" autocomplete="off">
+              <div class="control-row font-row"><label for="fontSize">字号</label><input type="range" id="fontSize" min="20" max="160" value="78"><output id="fontOut" for="fontSize">78 px</output></div>
+              <label class="switch-row"><span>差值反相叠印</span><input type="checkbox" id="invert" checked><i></i></label>
+            </div>
+          </details>
+          <details open>
+            <summary>版画配色</summary>
+            <div class="controls">
+              <div class="palettes" id="palettes"></div>
+              <div class="pickers"><label><input id="ink" type="color" value="#163995">油墨</label><label><input id="paperColor" type="color" value="#f2f1e9">纸张</label></div>
+            </div>
+          </details>
+          <details open id="textureSettings">
+            <summary>纹理与采样</summary>
+            <div class="controls"><div id="ranges"></div><label class="switch-row" id="ringRow" hidden><span>空心圆堆积</span><input type="checkbox" id="rings"><i></i></label></div>
+          </details>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="exportDialog" aria-labelledby="dialogTitle">
+    <form method="dialog" class="dialog-head"><h2 id="dialogTitle">导出视频</h2><button class="icon-btn" value="close" aria-label="关闭导出窗口"><span data-i="close"></span></button></form>
+    <div class="dialog-body">
+      <p id="exportSummary"></p>
+      <label class="option-line">分辨率<select id="resolution"></select></label>
+      <label class="option-line" id="formatRow">文件格式<select id="format"></select></label>
+      <div id="exportSpec" class="export-spec"></div>
+      <progress id="progress" max="100" value="0" hidden></progress><p id="exportStatus" role="status" aria-live="polite"></p>
+      <div class="dialog-actions"><button id="abort" class="tool" hidden>取消导出</button><button id="download" class="primary"><span data-i="export"></span>保存文件</button></div>
     </div>
-    <section class="transport" aria-label="正反播放时间线">
-      <div class="transport-top"><div class="playback"><button class="icon-btn" id="prev" title="上一步（←）" aria-label="上一步"><span data-i="prev"></span></button><button id="play" class="play" title="播放或暂停（空格）" aria-label="播放"><span data-i="play"></span></button><button class="icon-btn" id="next" title="下一步（→）" aria-label="下一步"><span data-i="next"></span></button></div><div class="time"><strong id="now">00.00</strong><span> / <b id="total">7.48</b> s</span></div><label class="tempo">每步<input type="range" id="tempo" min="80" max="600" step="10" value="220"><output for="tempo" id="tempoOut">220 ms</output></label></div>
-      <div class="timeline-head"><span><span data-i="loop"></span>正反循环</span><b id="stepCount">01 / 34</b></div>
-      <div id="timeline" aria-label="选择画面"></div>
-      <div class="timeline-label"><span>正序 01 → 17</span><span>倒序 17 → 01</span></div>
-    </section>
-  </section>
-  <aside class="inspector" aria-label="参数面板">
-    <div class="inspector-title"><h2>参数面板</h2><span class="micro">INSPECTOR</span></div>
-    <details open><summary><span class="section-n">01</span>文字叠印</summary><div class="controls"><input class="text-field" id="titleText" type="text" maxlength="160" aria-label="居中文字" value="Prosaic Intelligence" autocomplete="off"><div class="control-row font-row"><label for="fontSize">字号</label><input type="range" id="fontSize" min="20" max="160" value="78"><output id="fontOut" for="fontSize">78 px</output></div><label class="switch-row"><span>差值反相叠印</span><input type="checkbox" id="invert" checked><i></i></label></div></details>
-    <details open><summary><span class="section-n">02</span>算法滤镜<span class="mini-count">17</span></summary><div class="filters-head"><label for="family">按流派查看</label><select id="family"><option value="">全部流派</option><option>复古印刷</option><option>机器视觉</option><option>递归几何</option><option>数字故障</option></select></div><div id="filters" class="filter-grid"></div><div id="algorithm" class="algorithm"></div></details>
-    <details open><summary><span class="section-n">03</span>版画配色与参数</summary><div class="controls"><div class="palettes" id="palettes"></div><div class="pickers"><label><input id="ink" type="color" value="#163995">油墨</label><label><input id="paperColor" type="color" value="#f2f1e9">纸张</label></div><div id="ranges"></div><label class="switch-row" id="ringRow" hidden><span>空心圆堆积</span><input type="checkbox" id="rings"><i></i></label></div></details>
-  </aside>
-</main>
-<dialog id="exportDialog"><form method="dialog" class="dialog-head"><div><small class="micro">EXPORT</small><h2 id="dialogTitle">导出视频</h2></div><button class="icon-btn" value="close" aria-label="关闭导出窗口"><span data-i="close"></span></button></form><div class="dialog-body"><p id="exportSummary"></p><label class="option-line">分辨率<select id="resolution"></select></label><label class="option-line" id="formatRow">文件格式<select id="format"></select></label><div id="exportSpec" class="export-spec"></div><progress id="progress" max="100" value="0" hidden></progress><p id="exportStatus" role="status" aria-live="polite"></p><div class="dialog-actions"><button id="abort" class="tool" hidden>取消导出</button><button id="download" class="primary"><span data-i="export"></span>保存文件</button></div></div></dialog>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="assets/beat-bank.js"></script><script src="engine.js"></script><script src="video.js"></script><script src="app.js"></script>
-</body></html>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="assets/beat-bank.js"></script><script src="engine.js"></script><script src="video.js"></script><script src="app.js"></script>
+</body>
+</html>
