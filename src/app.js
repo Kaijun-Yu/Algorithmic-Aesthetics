@@ -141,9 +141,24 @@
       const inp=document.createElement('input');Object.assign(inp,{type:'range',id:k,min,max,step,value:opt[k]});setRange(inp);
       inp.oninput=()=>{opt[k]=+inp.value;out.textContent=inp.value+unit;setRange(inp);invalidate();};row.append(lab,out);div.append(row,inp);$('ranges').append(div);
     }
-    palettes.forEach(([name,ink,paper])=>{const b=btn(name,'palette');const sw=document.createElement('i');sw.className='swatch';sw.style.background=ink;b.append(sw,name);
-      b.onclick=()=>{opt.ink=ink;opt.paper=paper;$('ink').value=ink;$('paperColor').value=paper;invalidate();};$('palettes').append(b);});
-    for(const [k,id] of [['ink','ink'],['paper','paperColor']])$(id).oninput=()=>{opt[k]=$(id).value;invalidate();};
+    function setColors(ink,paper){
+      opt.ink=ink;
+      opt.paper=paper;
+      $('ink').value=ink;
+      $('paperColor').value=paper;
+      $('paper').style.backgroundColor=paper;
+      invalidate();
+    }
+    palettes.forEach(([name,ink,paper])=>{
+      const b=btn(name,'palette'), sw=document.createElement('i');
+      sw.className='swatch';
+      sw.style.background=`linear-gradient(90deg, ${ink} 50%, ${paper} 50%)`;
+      b.append(sw,name);
+      b.onclick=()=>setColors(ink,paper);
+      $('palettes').append(b);
+    });
+    $('ink').oninput=$('paperColor').oninput=()=>setColors($('ink').value,$('paperColor').value);
+    setColors(opt.ink,opt.paper);
     $('titleText').oninput=e=>{opt.title=e.target.value;invalidate();};
     $('fontSize').oninput=e=>{opt.fontSize=+e.target.value;$('fontOut').textContent=opt.fontSize+' px';setRange(e.target);invalidate();};
     $('invert').onchange=e=>{opt.invert=e.target.checked;invalidate();};$('rings').onchange=e=>{opt.rings=e.target.checked;invalidate();};

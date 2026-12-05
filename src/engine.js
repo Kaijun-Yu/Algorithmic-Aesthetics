@@ -21,7 +21,7 @@ const PrintEngine = (() => {
     ['水平像素拉伸','Horizontal slit-scan','数字故障','复制采样整列的实色像素，铺满采样线以左的画布。']
   ];
   const palettes = [
-    ['经典钴蓝','#163995','#f2f1e9'],['普鲁士蓝','#173e5a','#edf0e8'],
+    ['经典钴蓝','#163995','#fcfbf6'],['普鲁士蓝','#173e5a','#edf0e8'],
     ['电光克莱因','#1437d5','#f2f2f8'],['孔雀石绿','#155849','#edf0e4'],
     ['朱砂殷红','#9b2537','#f3ebe0'],['极简碳黑','#292b2c','#f1efe8']
   ];
@@ -95,7 +95,7 @@ const PrintEngine = (() => {
     g.putImageData(band,0,0);
   }
 
-  // After the scan, reverse the ink/paper colors only inside the glyphs.
+  // Choose the opposite palette color on the finished print, including stretched pixels.
   function overprintTitle(out,opt) {
     const g=out.getContext('2d'), sx=out.width/W, sy=out.height/H;
     g.save();g.scale(sx,sy);
@@ -117,13 +117,19 @@ const PrintEngine = (() => {
     const band=g.getImageData(0,top,out.width,height), pixels=band.data;
     const rgb=hex=>[1,3,5].map(start=>parseInt(hex.slice(start,start+2),16));
     const ink=rgb(opt.ink),paper=rgb(opt.paper);
+    const towardInk=ink.map((value,c)=>value-paper[c]);
+    const midpoint=ink.map((value,c)=>(value+paper[c])/2);
     for(let i=0;i<pixels.length;i+=4){
       if(!glyphs[i+3])continue;
+      // The sign tells us which of the two palette colors this pixel is closer to.
+      const onInk=(pixels[i]-midpoint[0])*towardInk[0]
+        +(pixels[i+1]-midpoint[1])*towardInk[1]
+        +(pixels[i+2]-midpoint[2])*towardInk[2] > 0;
+      const lettering=onInk ? paper : ink;
       const coverage=glyphs[i+3]/255;
       for(let c=0;c<3;c++){
         const before=pixels[i+c];
-        const after=Math.max(0,Math.min(255,ink[c]+paper[c]-before));
-        pixels[i+c]=before+(after-before)*coverage;
+        pixels[i+c]=before+(lettering[c]-before)*coverage;
       }
     }
     g.putImageData(band,0,top);
@@ -233,9 +239,8 @@ const PrintEngine = (() => {
     }
     g.globalAlpha=1;
     const slitScan=id===16||id===17;
-    if(opt.title&&!slitScan){
+    if(opt.title&&!opt.invert&&!slitScan){
       const {baseline}=titleBounds(g,opt);
-      g.globalCompositeOperation=opt.invert?'xor':'source-over';
       g.fillText(opt.title,W/2,baseline,W*.94);
     }
     g.globalCompositeOperation='source-in';g.fillStyle=opt.ink;g.fillRect(0,0,W,H);
@@ -245,10 +250,8 @@ const PrintEngine = (() => {
       g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,W,H);
     }
     g.restore();
-    if(slitScan){
-      stretchPrintedLine(out,id===16,opt.slit);
-      if(opt.title)overprintTitle(out,opt);
-    }
+    if(slitScan)stretchPrintedLine(out,id===16,opt.slit);
+    if(opt.title&&(opt.invert||slitScan))overprintTitle(out,opt);
     return out;
   }
   return {styles,palettes,prepare,render,canvas};

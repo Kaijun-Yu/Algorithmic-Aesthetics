@@ -165,7 +165,7 @@ svg { width: 17px; height: 17px; display: block; }
   width: min(100cqw, calc(100cqh * 64 / 45));
   aspect-ratio: 64 / 45;
   position: relative;
-  background: #f2f1e9;
+  background: #fcfbf6;
   box-shadow: 0 14px 27px #0006;
   animation: mount .3s ease-out both;
 }
@@ -276,7 +276,9 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bo
 .palette:hover { background: var(--hover); }
 .palette[aria-pressed="true"] { background: var(--selected); }
 .swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
-.pickers input { width: 25px; height: 20px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.pickers label { flex: 1; min-height: 34px; padding: 4px 8px; border-radius: 5px; background: var(--control); cursor: pointer; }
+.pickers label:hover { background: var(--hover); }
+.pickers input { width: 36px; height: 26px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .pickers input::-webkit-color-swatch-wrapper { padding: 0; }
 .pickers input::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .pickers input::-moz-color-swatch { border: 0; border-radius: 4px; }
@@ -444,8 +446,11 @@ progress { width: 100%; accent-color: var(--soft); }
           <details open>
             <summary>版画配色</summary>
             <div class="controls">
+              <div class="pickers">
+                <label>油墨色<input id="ink" type="color"></label>
+                <label>背景色<input id="paperColor" type="color"></label>
+              </div>
               <div class="palettes" id="palettes"></div>
-              <div class="pickers"><label><input id="ink" type="color" value="#163995">油墨</label><label><input id="paperColor" type="color" value="#f2f1e9">纸张</label></div>
             </div>
           </details>
           <details open id="textureSettings">
@@ -492,7 +497,7 @@ const PrintEngine = (() => {
     ['水平像素拉伸','Horizontal slit-scan','数字故障','复制采样整列的实色像素，铺满采样线以左的画布。']
   ];
   const palettes = [
-    ['经典钴蓝','#163995','#f2f1e9'],['普鲁士蓝','#173e5a','#edf0e8'],
+    ['经典钴蓝','#163995','#fcfbf6'],['普鲁士蓝','#173e5a','#edf0e8'],
     ['电光克莱因','#1437d5','#f2f2f8'],['孔雀石绿','#155849','#edf0e4'],
     ['朱砂殷红','#9b2537','#f3ebe0'],['极简碳黑','#292b2c','#f1efe8']
   ];
@@ -566,7 +571,7 @@ const PrintEngine = (() => {
     g.putImageData(band,0,0);
   }
 
-  // After the scan, reverse the ink/paper colors only inside the glyphs.
+  // Choose the opposite palette color on the finished print, including stretched pixels.
   function overprintTitle(out,opt) {
     const g=out.getContext('2d'), sx=out.width/W, sy=out.height/H;
     g.save();g.scale(sx,sy);
@@ -588,13 +593,19 @@ const PrintEngine = (() => {
     const band=g.getImageData(0,top,out.width,height), pixels=band.data;
     const rgb=hex=>[1,3,5].map(start=>parseInt(hex.slice(start,start+2),16));
     const ink=rgb(opt.ink),paper=rgb(opt.paper);
+    const towardInk=ink.map((value,c)=>value-paper[c]);
+    const midpoint=ink.map((value,c)=>(value+paper[c])/2);
     for(let i=0;i<pixels.length;i+=4){
       if(!glyphs[i+3])continue;
+      // The sign tells us which of the two palette colors this pixel is closer to.
+      const onInk=(pixels[i]-midpoint[0])*towardInk[0]
+        +(pixels[i+1]-midpoint[1])*towardInk[1]
+        +(pixels[i+2]-midpoint[2])*towardInk[2] > 0;
+      const lettering=onInk ? paper : ink;
       const coverage=glyphs[i+3]/255;
       for(let c=0;c<3;c++){
         const before=pixels[i+c];
-        const after=Math.max(0,Math.min(255,ink[c]+paper[c]-before));
-        pixels[i+c]=before+(after-before)*coverage;
+        pixels[i+c]=before+(lettering[c]-before)*coverage;
       }
     }
     g.putImageData(band,0,top);
@@ -704,9 +715,8 @@ const PrintEngine = (() => {
     }
     g.globalAlpha=1;
     const slitScan=id===16||id===17;
-    if(opt.title&&!slitScan){
+    if(opt.title&&!opt.invert&&!slitScan){
       const {baseline}=titleBounds(g,opt);
-      g.globalCompositeOperation=opt.invert?'xor':'source-over';
       g.fillText(opt.title,W/2,baseline,W*.94);
     }
     g.globalCompositeOperation='source-in';g.fillStyle=opt.ink;g.fillRect(0,0,W,H);
@@ -716,10 +726,8 @@ const PrintEngine = (() => {
       g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,W,H);
     }
     g.restore();
-    if(slitScan){
-      stretchPrintedLine(out,id===16,opt.slit);
-      if(opt.title)overprintTitle(out,opt);
-    }
+    if(slitScan)stretchPrintedLine(out,id===16,opt.slit);
+    if(opt.title&&(opt.invert||slitScan))overprintTitle(out,opt);
     return out;
   }
   return {styles,palettes,prepare,render,canvas};
@@ -1004,9 +1012,24 @@ const Film = (() => {
       const inp=document.createElement('input');Object.assign(inp,{type:'range',id:k,min,max,step,value:opt[k]});setRange(inp);
       inp.oninput=()=>{opt[k]=+inp.value;out.textContent=inp.value+unit;setRange(inp);invalidate();};row.append(lab,out);div.append(row,inp);$('ranges').append(div);
     }
-    palettes.forEach(([name,ink,paper])=>{const b=btn(name,'palette');const sw=document.createElement('i');sw.className='swatch';sw.style.background=ink;b.append(sw,name);
-      b.onclick=()=>{opt.ink=ink;opt.paper=paper;$('ink').value=ink;$('paperColor').value=paper;invalidate();};$('palettes').append(b);});
-    for(const [k,id] of [['ink','ink'],['paper','paperColor']])$(id).oninput=()=>{opt[k]=$(id).value;invalidate();};
+    function setColors(ink,paper){
+      opt.ink=ink;
+      opt.paper=paper;
+      $('ink').value=ink;
+      $('paperColor').value=paper;
+      $('paper').style.backgroundColor=paper;
+      invalidate();
+    }
+    palettes.forEach(([name,ink,paper])=>{
+      const b=btn(name,'palette'), sw=document.createElement('i');
+      sw.className='swatch';
+      sw.style.background=`linear-gradient(90deg, ${ink} 50%, ${paper} 50%)`;
+      b.append(sw,name);
+      b.onclick=()=>setColors(ink,paper);
+      $('palettes').append(b);
+    });
+    $('ink').oninput=$('paperColor').oninput=()=>setColors($('ink').value,$('paperColor').value);
+    setColors(opt.ink,opt.paper);
     $('titleText').oninput=e=>{opt.title=e.target.value;invalidate();};
     $('fontSize').oninput=e=>{opt.fontSize=+e.target.value;$('fontOut').textContent=opt.fontSize+' px';setRange(e.target);invalidate();};
     $('invert').onchange=e=>{opt.invert=e.target.checked;invalidate();};$('rings').onchange=e=>{opt.rings=e.target.checked;invalidate();};
