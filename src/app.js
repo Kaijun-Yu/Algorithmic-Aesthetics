@@ -19,9 +19,9 @@
   const icon=n=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(['play','pause'].includes(n)?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[n]+'"/></svg>';
   document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
   const pad=n=>String(n).padStart(2,'0');
-  const examplePhoto=window.BOTANICA_PHOTO||'assets/lily-side.png';
+  const examplePhoto=window.BOTANICA_PHOTO||'assets/rose.png';
   let photo;
-  const defaults={title:'Prosaic Intelligence',fontSize:78,invert:true,cell:20,contrast:108,grain:3.5,slit:43,rings:false,ink:palettes[0][1],paper:palettes[0][2]};
+  const defaults={title:'Botanica Studio',fontSize:78,invert:true,cell:20,contrast:108,grain:3.5,slit:43,rings:false,ink:palettes[0][1],paper:palettes[0][2]};
   const opt={...defaults};
   const forward=styles.map((_,i)=>i+1);
   const steps=[...forward,...forward.slice().reverse()];
@@ -254,5 +254,5 @@
   };
   controls();
   createFilters();
-  setPhoto(examplePhoto,'侧姿百合',true);
+  setPhoto(examplePhoto,'玫瑰',true);
 })();

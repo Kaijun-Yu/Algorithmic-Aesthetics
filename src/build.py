@@ -16,7 +16,7 @@ def build(target):
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     css = (ROOT / "studio.css").read_text(encoding="utf-8")
     html = html.replace('<link rel="stylesheet" href="studio.css">', "<style>" + css + "</style>")
-    photo = data_uri(ROOT / "assets" / "lily-side.png")
+    photo = data_uri(ROOT / "assets" / "rose.png")
     bindings = "window.BOTANICA_PHOTO=" + json.dumps(photo) + ";"
     html = html.replace('<script src="assets/beat-bank.js">', "<script>" + bindings + '</script><script src="assets/beat-bank.js">')
     html = re.sub(r'<script src="([^"]+)"></script>', lambda match: "<script>" +
